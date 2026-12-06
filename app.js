@@ -1222,13 +1222,22 @@ Aturan:
   return Array.isArray(parsed) ? parsed.map((t) => String(t).trim()).filter(Boolean) : [];
 }
 
+function getValidLocalApiKey() {
+  const raw = (localStorage.getItem(STORAGE_KEYS.GEMINI_KEY) || "").trim();
+  if (!raw || /[^\x21-\x7E]/.test(raw)) {
+    if (raw) localStorage.removeItem(STORAGE_KEYS.GEMINI_KEY);
+    return "";
+  }
+  return raw;
+}
+
 async function handleGenerateAi() {
   if (isSpinning) return;
 
   const cat = categorySelect.value;
   const count = parseInt(wheelSizeSelect.value, 10) || 8;
   const exclude = [...excludedTopicTexts, ...activeTopics.map((t) => t.text)];
-  const savedKey = localStorage.getItem(STORAGE_KEYS.GEMINI_KEY) || "";
+  const savedKey = getValidLocalApiKey();
 
   generateAiBtn.disabled = true;
   const prevLabel = generateAiBtn.textContent;
@@ -1236,23 +1245,22 @@ async function handleGenerateAi() {
 
   try {
     let topics = [];
+    const res = await fetch("/api/generate-topics", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ category: cat, count, exclude })
+    });
 
-    if (savedKey) {
-      topics = await callGeminiDirect(savedKey, cat, count, exclude);
-    } else {
-      const res = await fetch("/api/generate-topics", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ category: cat, count, exclude })
-      });
-
-      if (res.status === 503 || res.status === 404) {
+    if (res.status === 503 || res.status === 404) {
+      if (savedKey) {
+        topics = await callGeminiDirect(savedKey, cat, count, exclude);
+      } else {
         aiKeyError.textContent = "";
         geminiApiKeyInput.value = "";
         aiKeyModal.classList.remove("hidden");
         return;
       }
-
+    } else {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Gagal generate topik AI.");
       topics = data.topics || [];
@@ -1316,7 +1324,7 @@ async function handleGenerateNotesAi() {
 
   const framework = modalFrameworkBadge.textContent.replace(/^Pola:\s*/i, "").trim();
   const keyword = keywordBox.classList.contains("hidden") ? "" : modalKeyword.textContent.trim();
-  const savedKey = localStorage.getItem(STORAGE_KEYS.GEMINI_KEY) || "";
+  const savedKey = getValidLocalApiKey();
 
   generateNotesAiBtn.disabled = true;
   const prevLabel = generateNotesAiBtn.textContent;
@@ -1324,22 +1332,22 @@ async function handleGenerateNotesAi() {
 
   try {
     let notes = "";
-    if (savedKey) {
-      notes = await callGeminiNotesDirect(savedKey, topic, framework, keyword);
-    } else {
-      const res = await fetch("/api/generate-topics", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode: "notes", topic, framework, keyword })
-      });
+    const res = await fetch("/api/generate-topics", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "notes", topic, framework, keyword })
+    });
 
-      if (res.status === 503 || res.status === 404) {
+    if (res.status === 503 || res.status === 404) {
+      if (savedKey) {
+        notes = await callGeminiNotesDirect(savedKey, topic, framework, keyword);
+      } else {
         aiKeyError.textContent = "";
         geminiApiKeyInput.value = "";
         aiKeyModal.classList.remove("hidden");
         return;
       }
-
+    } else {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Gagal membuat poin AI.");
       notes = data.notes || "";
@@ -1394,6 +1402,10 @@ saveAndGenerateAiBtn.addEventListener("click", () => {
   const key = geminiApiKeyInput.value.trim();
   if (!key) {
     aiKeyError.textContent = "Masukkan Gemini API key terlebih dahulu.";
+    return;
+  }
+  if (/[^\x21-\x7E]/.test(key)) {
+    aiKeyError.textContent = "Format API key tidak valid (mengandung karakter atau spasi tersembunyi).";
     return;
   }
   localStorage.setItem(STORAGE_KEYS.GEMINI_KEY, key);
