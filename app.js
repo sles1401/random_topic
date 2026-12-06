@@ -1270,10 +1270,7 @@ async function handleGenerateAi() {
       if (savedKey) {
         topics = await callGeminiDirect(savedKey, cat, count, exclude);
       } else {
-        aiKeyError.textContent = "";
-        geminiApiKeyInput.value = "";
-        aiKeyModal.classList.remove("hidden");
-        return;
+        throw new Error("Server AI belum tersedia atau kuota habis. Gunakan '✨ Rekomendasi Baru' dulu ya.");
       }
     } else {
       const data = await res.json();
@@ -1293,9 +1290,7 @@ async function handleGenerateAi() {
     saveState();
     renderAll();
   } catch (err) {
-    aiKeyError.textContent = err.message || "Gagal memanggil Gemini API.";
-    geminiApiKeyInput.value = savedKey;
-    aiKeyModal.classList.remove("hidden");
+    alert(err.message || "Gagal memanggil AI. Coba lagi sebentar atau gunakan '✨ Rekomendasi Baru'.");
   } finally {
     generateAiBtn.disabled = false;
     generateAiBtn.textContent = prevLabel;
@@ -1357,10 +1352,7 @@ async function handleGenerateNotesAi() {
       if (savedKey) {
         notes = await callGeminiNotesDirect(savedKey, topic, framework, keyword);
       } else {
-        aiKeyError.textContent = "";
-        geminiApiKeyInput.value = "";
-        aiKeyModal.classList.remove("hidden");
-        return;
+        throw new Error("Server AI belum tersedia atau kuota habis.");
       }
     } else {
       const data = await res.json();
@@ -1438,10 +1430,7 @@ async function handleGenerateScriptAi() {
       if (savedKey) {
         script = await callGeminiScriptDirect(savedKey, topic, framework, keyword, rule);
       } else {
-        aiKeyError.textContent = "";
-        geminiApiKeyInput.value = "";
-        aiKeyModal.classList.remove("hidden");
-        return;
+        throw new Error("Server AI belum tersedia atau kuota habis.");
       }
     } else {
       const data = await res.json();
@@ -1793,7 +1782,7 @@ function init() {
   resetTimer();
 
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+    navigator.serviceWorker.register("./sw.js").then((reg) => reg.update()).catch(() => {});
   }
 }
 

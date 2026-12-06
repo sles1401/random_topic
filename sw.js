@@ -1,9 +1,9 @@
-const CACHE_NAME = "speakwheel-cache-v3";
+const CACHE_NAME = "speakwheel-cache-v4";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css",
-  "./app.js",
+  "./styles.css?v=4",
+  "./app.js?v=4",
   "./manifest.json",
   "./icon.svg"
 ];
