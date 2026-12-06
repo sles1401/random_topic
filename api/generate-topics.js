@@ -53,6 +53,82 @@ Aturan:
       return res.status(200).json({ notes });
     }
 
+    if (body.mode === "evaluate") {
+      const {
+        topic = "",
+        framework = "PREP",
+        keyword = "",
+        rule = "",
+        transcript = "",
+        audioBase64 = "",
+        audioMimeType = "audio/webm"
+      } = body;
+
+      if (!audioBase64 && !transcript.trim()) {
+        return res.status(400).json({
+          error: "Rekam suaramu atau tulis ringkasan jawabanmu terlebih dahulu."
+        });
+      }
+
+      const extraChecks = [
+        keyword ? `- Kata kunci wajib yang harus muncul: "${keyword}"` : "",
+        rule ? `- Rule tantangan yang harus dipatuhi: "${rule}"` : ""
+      ].filter(Boolean).join("\n");
+
+      const evalPrompt = `Kamu adalah coach public speaking yang suportif dan konstruktif. Evaluasi penyampaian peserta berikut dalam bahasa Indonesia.
+Topik: "${topic}"
+Pola bicara yang disarankan: ${framework}
+${extraChecks}
+${transcript.trim() ? `\nRingkasan/transkrip dari peserta:\n"${transcript.trim()}"` : ""}
+
+Kembalikan HANYA JSON dengan format persis seperti ini (tanpa markdown):
+{
+  "score": 8,
+  "summary": "1 kalimat ringkasan penilaian umum",
+  "strengths": ["kelebihan 1", "kelebihan 2"],
+  "improvements": ["saran perbaikan 1", "saran perbaikan 2"]
+}`;
+
+      const parts = [{ text: evalPrompt }];
+      if (audioBase64) {
+        parts.push({
+          inlineData: {
+            mimeType: audioMimeType || "audio/webm",
+            data: audioBase64
+          }
+        });
+      }
+
+      const response = await fetch(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey
+          },
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: {
+              temperature: 0.7,
+              responseMimeType: "application/json"
+            }
+          })
+        }
+      );
+
+      const data = await response.json();
+      if (!response.ok) {
+        return res.status(response.status).json({
+          error: data?.error?.message || "Gagal memanggil Gemini API untuk evaluasi."
+        });
+      }
+
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+      const evaluation = JSON.parse(rawText);
+      return res.status(200).json({ evaluation });
+    }
+
     const { category = "all", count = 8, exclude = [] } = body;
     const safeCount = Math.min(Math.max(parseInt(count, 10) || 8, 1), 15);
     const catLabel = category === "all"

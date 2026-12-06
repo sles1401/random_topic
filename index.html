@@ -258,14 +258,32 @@
         <textarea id="prepNotesInput" rows="3" placeholder="Tulis 2-3 kata kunci agar alur bicaramu terarah..."></textarea>
       </div>
 
-      <!-- Self-Check Evaluasi -->
+      <!-- Evaluasi Setelah Bicara (Manual / AI) -->
       <div class="eval-box">
-        <div class="eval-header">✅ Self-Check Evaluasi Setelah Bicara</div>
-        <div class="eval-list">
+        <div class="eval-header-row">
+          <div class="eval-header">✅ Evaluasi Setelah Bicara</div>
+          <div class="eval-tabs" role="tablist" aria-label="Mode Evaluasi">
+            <button id="evalTabManual" type="button" class="eval-tab active" role="tab" aria-selected="true">☑️ Manual</button>
+            <button id="evalTabAi" type="button" class="eval-tab" role="tab" aria-selected="false">🤖 Evaluasi AI</button>
+          </div>
+        </div>
+
+        <div id="evalManualPanel" class="eval-list">
           <label class="eval-item"><input type="checkbox" class="eval-check" /> Pembukaan langsung menarik perhatian</label>
           <label class="eval-item"><input type="checkbox" class="eval-check" /> Alur jelas & terstruktur sesuai pola</label>
           <label class="eval-item"><input type="checkbox" class="eval-check" /> Intonasi tegas & minim filler words ("eee/anu")</label>
           <label class="eval-item"><input type="checkbox" class="eval-check" /> Kata kunci wajib berhasil diselipkan</label>
+        </div>
+
+        <div id="evalAiPanel" class="ai-eval-panel hidden">
+          <p class="ai-eval-hint">
+            Pakai <strong>rekaman suaramu</strong> di atas atau tulis ringkasan yang kamu ucapkan, lalu klik evaluasi. <em>(Jika kuota AI habis, gunakan tab ☑️ Manual.)</em>
+          </p>
+          <textarea id="evalTranscriptInput" rows="2" placeholder="Opsional: tulis ringkasan/transkrip bicaramu jika tidak merekam suara..."></textarea>
+          <div class="ai-eval-actions">
+            <button id="runAiEvalBtn" type="button" class="btn btn-sm btn-primary">🤖 Evaluasi Jawaban Saya</button>
+          </div>
+          <div id="aiEvalResult" class="ai-eval-result hidden"></div>
         </div>
       </div>
 

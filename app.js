@@ -194,6 +194,7 @@ let timerInterval = null;
 let mediaRecorder = null;
 let audioChunks = [];
 let audioObjectUrl = null;
+let lastAudioBlob = null;
 let isRecording = false;
 
 // Audio Context (Web Audio API)
@@ -291,6 +292,13 @@ const audioPlaybackWrap = document.getElementById("audioPlaybackWrap");
 const audioPlayback = document.getElementById("audioPlayback");
 const downloadAudioLink = document.getElementById("downloadAudioLink");
 const evalChecks = document.querySelectorAll(".eval-check");
+const evalTabManual = document.getElementById("evalTabManual");
+const evalTabAi = document.getElementById("evalTabAi");
+const evalManualPanel = document.getElementById("evalManualPanel");
+const evalAiPanel = document.getElementById("evalAiPanel");
+const evalTranscriptInput = document.getElementById("evalTranscriptInput");
+const runAiEvalBtn = document.getElementById("runAiEvalBtn");
+const aiEvalResult = document.getElementById("aiEvalResult");
 
 // ---------- Audio Helper ----------
 function ensureAudioCtx() {
@@ -877,7 +885,11 @@ function openResultModal(topic) {
   }
 
   prepNotesInput.value = "";
+  evalTranscriptInput.value = "";
   evalChecks.forEach((chk) => { chk.checked = false; });
+  aiEvalResult.innerHTML = "";
+  aiEvalResult.classList.add("hidden");
+  switchEvalTab("manual");
   resetRecorderUI();
   resetTimer();
   resultModal.classList.remove("hidden");
@@ -993,6 +1005,7 @@ function resetRecorderUI() {
     URL.revokeObjectURL(audioObjectUrl);
     audioObjectUrl = null;
   }
+  lastAudioBlob = null;
   audioPlayback.src = "";
   audioPlaybackWrap.classList.add("hidden");
   recorderStatus.textContent = "Dengarkan ulang untuk cek intonasi & filler words";
@@ -1031,6 +1044,7 @@ async function toggleRecording() {
       stream.getTracks().forEach((track) => track.stop());
 
       const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+      lastAudioBlob = blob;
       if (audioObjectUrl) URL.revokeObjectURL(audioObjectUrl);
       audioObjectUrl = URL.createObjectURL(blob);
 
@@ -1364,6 +1378,99 @@ async function handleGenerateNotesAi() {
   }
 }
 
+function switchEvalTab(mode) {
+  const isAi = mode === "ai";
+  evalTabManual.classList.toggle("active", !isAi);
+  evalTabAi.classList.toggle("active", isAi);
+  evalTabManual.setAttribute("aria-selected", String(!isAi));
+  evalTabAi.setAttribute("aria-selected", String(isAi));
+  evalManualPanel.classList.toggle("hidden", isAi);
+  evalAiPanel.classList.toggle("hidden", !isAi);
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = String(reader.result || "");
+      resolve(result.split(",")[1] || "");
+    };
+    reader.onerror = () => reject(new Error("Gagal membaca file audio."));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function handleRunAiEval() {
+  const topic = modalTopicTitle.textContent.trim();
+  const framework = modalFrameworkBadge.textContent.replace(/^Pola:\s*/i, "").trim();
+  const keyword = keywordBox.classList.contains("hidden") ? "" : modalKeyword.textContent.trim();
+  const rule = ruleBox.classList.contains("hidden") ? "" : modalRule.textContent.trim();
+  const transcript = evalTranscriptInput.value.trim();
+
+  if (!lastAudioBlob && !transcript) {
+    aiEvalResult.innerHTML = `<span class="text-danger">Rekam suaramu dulu dengan tombol <strong>🎙️ Rekam</strong> atau tulis ringkasan jawabanmu di kotak atas.</span>`;
+    aiEvalResult.classList.remove("hidden");
+    return;
+  }
+
+  let audioBase64 = "";
+  let audioMimeType = "audio/webm";
+  if (lastAudioBlob) {
+    if (lastAudioBlob.size > 3 * 1024 * 1024) {
+      aiEvalResult.innerHTML = `<span class="text-danger">Rekaman terlalu panjang (>3 MB). Tulis ringkasan singkat di kotak atas atau gunakan tab ☑️ Manual.</span>`;
+      aiEvalResult.classList.remove("hidden");
+      return;
+    }
+    audioMimeType = lastAudioBlob.type || "audio/webm";
+    audioBase64 = await blobToBase64(lastAudioBlob);
+  }
+
+  runAiEvalBtn.disabled = true;
+  const prevLabel = runAiEvalBtn.textContent;
+  runAiEvalBtn.textContent = "⏳ Mengevaluasi...";
+  aiEvalResult.classList.add("hidden");
+
+  try {
+    const res = await fetch("/api/generate-topics", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode: "evaluate",
+        topic,
+        framework,
+        keyword,
+        rule,
+        transcript,
+        audioBase64,
+        audioMimeType
+      })
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data?.error || "Gagal mengevaluasi dengan AI.");
+    }
+
+    const ev = data.evaluation || {};
+    const strengths = Array.isArray(ev.strengths) ? ev.strengths : [];
+    const improvements = Array.isArray(ev.improvements) ? ev.improvements : [];
+
+    aiEvalResult.innerHTML = `
+      <div class="ai-eval-score">Skor: ${escapeHtml(String(ev.score ?? "-"))} / 10</div>
+      <p style="margin: 0 0 6px;">${escapeHtml(ev.summary || "")}</p>
+      ${strengths.length ? `<strong>👍 Kelebihan:</strong><ul>${strengths.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ul>` : ""}
+      ${improvements.length ? `<strong>💡 Saran Perbaikan:</strong><ul>${improvements.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ul>` : ""}
+    `;
+    aiEvalResult.classList.remove("hidden");
+  } catch (err) {
+    aiEvalResult.innerHTML = `<span class="text-danger">${escapeHtml(err.message || "Kuota AI habis atau gagal terhubung.")} Kamu tetap bisa memakai tab <strong>☑️ Manual</strong> di atas.</span>`;
+    aiEvalResult.classList.remove("hidden");
+  } finally {
+    runAiEvalBtn.disabled = false;
+    runAiEvalBtn.textContent = prevLabel;
+  }
+}
+
 function handleGenerateFresh() {
   if (isSpinning) return;
   const cat = categorySelect.value;
@@ -1385,6 +1492,9 @@ function openImportModal() {
 
 generateAiBtn.addEventListener("click", handleGenerateAi);
 generateNotesAiBtn.addEventListener("click", handleGenerateNotesAi);
+evalTabManual.addEventListener("click", () => switchEvalTab("manual"));
+evalTabAi.addEventListener("click", () => switchEvalTab("ai"));
+runAiEvalBtn.addEventListener("click", handleRunAiEval);
 generateFreshBtn.addEventListener("click", handleGenerateFresh);
 
 closeAiKeyBtn.addEventListener("click", () => aiKeyModal.classList.add("hidden"));
