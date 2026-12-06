@@ -992,6 +992,17 @@ textarea:focus {
   margin-top: 2px;
 }
 
+.recent-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
 /* Responsive */
 @media (max-width: 920px) {
   .layout {

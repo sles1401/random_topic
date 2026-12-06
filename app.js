@@ -243,9 +243,11 @@ const soundIcon = document.getElementById("soundIcon");
 const soundLabel = document.getElementById("soundLabel");
 
 const historyBtn = document.getElementById("historyBtn");
+const openAllHistoryBtn = document.getElementById("openAllHistoryBtn");
 const historyCount = document.getElementById("historyCount");
 const historyModal = document.getElementById("historyModal");
 const historyList = document.getElementById("historyList");
+const recentHistoryList = document.getElementById("recentHistoryList");
 const closeHistoryBtn = document.getElementById("closeHistoryBtn");
 const closeHistoryFooterBtn = document.getElementById("closeHistoryFooterBtn");
 const clearHistoryBtn = document.getElementById("clearHistoryBtn");
@@ -689,26 +691,41 @@ function renderTopicList() {
   centerSpinBtn.disabled = !canSpin;
 }
 
+function createHistoryListItem(item) {
+  const li = document.createElement("li");
+  li.className = "history-item";
+  li.innerHTML = `
+    <strong>${escapeHtml(item.text)}</strong>
+    <small>${escapeHtml(item.category)} • ${escapeHtml(item.time)}</small>
+  `;
+  return li;
+}
+
 function renderHistory() {
   historyCount.textContent = historyItems.length;
   historyList.innerHTML = "";
+  recentHistoryList.innerHTML = "";
 
   if (historyItems.length === 0) {
-    const empty = document.createElement("li");
-    empty.className = "history-item";
-    empty.textContent = "Belum ada topik yang terpilih.";
-    historyList.appendChild(empty);
+    const emptyText = "Belum ada topik yang terpilih. Putar roda untuk mencatat riwayat.";
+    const emptyModal = document.createElement("li");
+    emptyModal.className = "history-item";
+    emptyModal.textContent = emptyText;
+    historyList.appendChild(emptyModal);
+
+    const emptyRecent = document.createElement("li");
+    emptyRecent.className = "history-item";
+    emptyRecent.textContent = emptyText;
+    recentHistoryList.appendChild(emptyRecent);
     return;
   }
 
   historyItems.forEach((item) => {
-    const li = document.createElement("li");
-    li.className = "history-item";
-    li.innerHTML = `
-      <strong>${escapeHtml(item.text)}</strong>
-      <small>${escapeHtml(item.category)} • ${escapeHtml(item.time)}</small>
-    `;
-    historyList.appendChild(li);
+    historyList.appendChild(createHistoryListItem(item));
+  });
+
+  historyItems.slice(0, 5).forEach((item) => {
+    recentHistoryList.appendChild(createHistoryListItem(item));
   });
 }
 
@@ -1285,6 +1302,7 @@ rulesModal.addEventListener("click", (e) => {
 });
 
 historyBtn.addEventListener("click", () => historyModal.classList.remove("hidden"));
+openAllHistoryBtn.addEventListener("click", () => historyModal.classList.remove("hidden"));
 closeHistoryBtn.addEventListener("click", () => historyModal.classList.add("hidden"));
 closeHistoryFooterBtn.addEventListener("click", () => historyModal.classList.add("hidden"));
 historyModal.addEventListener("click", (e) => {
