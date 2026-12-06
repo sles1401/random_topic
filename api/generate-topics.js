@@ -28,7 +28,7 @@ Aturan:
 - Tulis langsung 3 baris poin dengan awalan "• ", tanpa paragraf pembuka atau penutup.`;
 
       const response = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
         {
           method: "POST",
           headers: {
@@ -69,7 +69,7 @@ Aturan:
 - Kembalikan HANYA JSON array berisi string, tanpa markdown atau penjelasan lain. Contoh: ["Topik 1", "Topik 2"]${excludeHint}`;
 
     const response = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
       {
         method: "POST",
         headers: {
