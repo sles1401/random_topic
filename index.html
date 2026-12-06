@@ -142,6 +142,7 @@
 
         <div class="list-toolbar">
           <button id="shuffleListBtn" class="btn btn-sm btn-ghost" type="button">🔀 Acak Urutan</button>
+          <button id="generateAiBtn" class="btn btn-sm btn-primary" type="button" title="Generate topik baru menggunakan Gemini AI">🤖 Generate AI</button>
           <button id="generateFreshBtn" class="btn btn-sm btn-ghost" type="button" title="Buat rekomendasi topik baru otomatis">✨ Rekomendasi Baru</button>
           <button id="openImportBtn" class="btn btn-sm btn-ghost" type="button" title="Salin prompt AI atau tempel banyak topik">📥 Import / Prompt AI</button>
           <button id="restoreBankBtn" class="btn btn-sm btn-ghost hidden" type="button" title="Pulihkan topik yang sudah dihapus">↺ Pulihkan</button>
@@ -268,6 +269,36 @@
       <div class="modal-footer">
         <button id="removeWinnerBtn" type="button" class="btn btn-ghost text-danger">Hapus Topik Ini</button>
         <button id="spinAgainBtn" type="button" class="btn btn-secondary">🎡 Putar Lagi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Pengaturan API Key AI -->
+  <div id="aiKeyModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="aiKeyModalTitle">
+    <div class="modal-card modal-sm">
+      <button id="closeAiKeyBtn" class="modal-close" type="button" aria-label="Tutup">✕</button>
+      <h2 id="aiKeyModalTitle">🤖 Generate Topik dengan Gemini AI</h2>
+
+      <p class="modal-hint" style="margin-top: 8px;">
+        Masukkan Gemini API Key kamu di bawah ini. Key <strong>hanya disimpan lokal di browser</strong> (<code>localStorage</code>) dan tidak pernah dikirim ke GitHub.
+      </p>
+
+      <div class="notes-box">
+        <label for="geminiApiKeyInput">🔑 Gemini API Key:</label>
+        <input
+          id="geminiApiKeyInput"
+          type="password"
+          class="text-input"
+          placeholder="Tempel API key di sini..."
+          autocomplete="off"
+        />
+      </div>
+
+      <p id="aiKeyError" class="text-danger" style="font-size: 0.82rem; margin: 0 0 10px;"></p>
+
+      <div class="modal-footer">
+        <button id="clearAiKeyBtn" type="button" class="btn btn-ghost text-danger">Hapus Key</button>
+        <button id="saveAndGenerateAiBtn" type="button" class="btn btn-primary">Simpan &amp; Generate</button>
       </div>
     </div>
   </div>

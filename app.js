@@ -170,7 +170,8 @@ const STORAGE_KEYS = {
   TOPICS: "speakwheel_topics_v1",
   HISTORY: "speakwheel_history_v1",
   SOUND: "speakwheel_sound_v1",
-  EXCLUDED: "speakwheel_excluded_v1"
+  EXCLUDED: "speakwheel_excluded_v1",
+  GEMINI_KEY: "speakwheel_gemini_key_v1"
 };
 
 // State aplikasi
@@ -217,10 +218,18 @@ const newTopicInput = document.getElementById("newTopicInput");
 const topicList = document.getElementById("topicList");
 const topicCountBadge = document.getElementById("topicCountBadge");
 const shuffleListBtn = document.getElementById("shuffleListBtn");
+const generateAiBtn = document.getElementById("generateAiBtn");
 const generateFreshBtn = document.getElementById("generateFreshBtn");
 const openImportBtn = document.getElementById("openImportBtn");
 const restoreBankBtn = document.getElementById("restoreBankBtn");
 const clearListBtn = document.getElementById("clearListBtn");
+
+const aiKeyModal = document.getElementById("aiKeyModal");
+const closeAiKeyBtn = document.getElementById("closeAiKeyBtn");
+const geminiApiKeyInput = document.getElementById("geminiApiKeyInput");
+const aiKeyError = document.getElementById("aiKeyError");
+const clearAiKeyBtn = document.getElementById("clearAiKeyBtn");
+const saveAndGenerateAiBtn = document.getElementById("saveAndGenerateAiBtn");
 
 const importModal = document.getElementById("importModal");
 const closeImportBtn = document.getElementById("closeImportBtn");
@@ -625,11 +634,13 @@ function renderTopicList() {
     empty.innerHTML = `
       <span>Topik di roda kosong${excludedTopicTexts.size > 0 ? " (atau topik di kategori ini sudah habis)" : ""}.</span>
       <div class="empty-topic-actions">
+        <button type="button" class="btn btn-sm btn-primary" id="inlineAiBtn">🤖 Generate AI</button>
         <button type="button" class="btn btn-sm btn-secondary" id="inlineFreshBtn">✨ Buat Rekomendasi Baru</button>
         <button type="button" class="btn btn-sm btn-ghost" id="inlineImportBtn">📥 Import / Prompt AI</button>
       </div>
     `;
     topicList.appendChild(empty);
+    empty.querySelector("#inlineAiBtn").addEventListener("click", handleGenerateAi);
     empty.querySelector("#inlineFreshBtn").addEventListener("click", handleGenerateFresh);
     empty.querySelector("#inlineImportBtn").addEventListener("click", openImportModal);
   } else {
@@ -1168,6 +1179,105 @@ shuffleListBtn.addEventListener("click", () => {
   renderAll();
 });
 
+async function callGeminiDirect(apiKey, category, count, exclude) {
+  const catLabel = category === "all"
+    ? "campuran berbagai kategori menarik (Opini, Pengalaman Pribadi, Imajinasi, Teknologi, Dilema, Karier, Romance)"
+    : `kategori "${category}"`;
+
+  const excludeHint = exclude.length > 0
+    ? `\nJangan ulangi topik-topik berikut:\n- ${exclude.slice(0, 25).join("\n- ")}`
+    : "";
+
+  const prompt = `Buatkan ${count} topik latihan public speaking (impromptu speaking) dalam bahasa Indonesia untuk ${catLabel}.
+Aturan:
+- Setiap topik harus segar, menarik, singkat (1 kalimat atau pertanyaan), dan memancing opini atau cerita.
+- Kembalikan HANYA JSON array berisi string, tanpa markdown atau penjelasan lain. Contoh: ["Topik 1", "Topik 2"]${excludeHint}`;
+
+  const response = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey
+      },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.9,
+          responseMimeType: "application/json"
+        }
+      })
+    }
+  );
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data?.error?.message || "Gagal memanggil Gemini API.");
+  }
+
+  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
+  const parsed = JSON.parse(rawText);
+  return Array.isArray(parsed) ? parsed.map((t) => String(t).trim()).filter(Boolean) : [];
+}
+
+async function handleGenerateAi() {
+  if (isSpinning) return;
+
+  const cat = categorySelect.value;
+  const count = parseInt(wheelSizeSelect.value, 10) || 8;
+  const exclude = [...excludedTopicTexts, ...activeTopics.map((t) => t.text)];
+  const savedKey = localStorage.getItem(STORAGE_KEYS.GEMINI_KEY) || "";
+
+  generateAiBtn.disabled = true;
+  const prevLabel = generateAiBtn.textContent;
+  generateAiBtn.textContent = "⏳ Generating...";
+
+  try {
+    let topics = [];
+
+    if (savedKey) {
+      topics = await callGeminiDirect(savedKey, cat, count, exclude);
+    } else {
+      const res = await fetch("/api/generate-topics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category: cat, count, exclude })
+      });
+
+      if (res.status === 503 || res.status === 404) {
+        aiKeyError.textContent = "";
+        geminiApiKeyInput.value = "";
+        aiKeyModal.classList.remove("hidden");
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "Gagal generate topik AI.");
+      topics = data.topics || [];
+    }
+
+    if (topics.length === 0) {
+      throw new Error("AI tidak mengembalikan topik baru.");
+    }
+
+    const topicCat = cat === "all" ? "AI Generated" : cat;
+    activeTopics = topics.map((text) => {
+      excludedTopicTexts.delete(text);
+      return { text, category: topicCat };
+    });
+    saveState();
+    renderAll();
+  } catch (err) {
+    aiKeyError.textContent = err.message || "Gagal memanggil Gemini API.";
+    geminiApiKeyInput.value = savedKey;
+    aiKeyModal.classList.remove("hidden");
+  } finally {
+    generateAiBtn.disabled = false;
+    generateAiBtn.textContent = prevLabel;
+  }
+}
+
 function handleGenerateFresh() {
   if (isSpinning) return;
   const cat = categorySelect.value;
@@ -1187,7 +1297,31 @@ function openImportModal() {
   importModal.classList.remove("hidden");
 }
 
+generateAiBtn.addEventListener("click", handleGenerateAi);
 generateFreshBtn.addEventListener("click", handleGenerateFresh);
+
+closeAiKeyBtn.addEventListener("click", () => aiKeyModal.classList.add("hidden"));
+aiKeyModal.addEventListener("click", (e) => {
+  if (e.target === aiKeyModal) aiKeyModal.classList.add("hidden");
+});
+
+clearAiKeyBtn.addEventListener("click", () => {
+  localStorage.removeItem(STORAGE_KEYS.GEMINI_KEY);
+  geminiApiKeyInput.value = "";
+  aiKeyError.textContent = "API key lokal dihapus.";
+});
+
+saveAndGenerateAiBtn.addEventListener("click", () => {
+  const key = geminiApiKeyInput.value.trim();
+  if (!key) {
+    aiKeyError.textContent = "Masukkan Gemini API key terlebih dahulu.";
+    return;
+  }
+  localStorage.setItem(STORAGE_KEYS.GEMINI_KEY, key);
+  aiKeyError.textContent = "";
+  aiKeyModal.classList.add("hidden");
+  handleGenerateAi();
+});
 openImportBtn.addEventListener("click", openImportModal);
 closeImportBtn.addEventListener("click", () => importModal.classList.add("hidden"));
 closeImportFooterBtn.addEventListener("click", () => importModal.classList.add("hidden"));
@@ -1321,6 +1455,7 @@ document.addEventListener("keydown", (e) => {
     if (!historyModal.classList.contains("hidden")) historyModal.classList.add("hidden");
     if (!rulesModal.classList.contains("hidden")) rulesModal.classList.add("hidden");
     if (!importModal.classList.contains("hidden")) importModal.classList.add("hidden");
+    if (!aiKeyModal.classList.contains("hidden")) aiKeyModal.classList.add("hidden");
     return;
   }
 
@@ -1331,7 +1466,8 @@ document.addEventListener("keydown", (e) => {
       !resultModal.classList.contains("hidden") ||
       !historyModal.classList.contains("hidden") ||
       !rulesModal.classList.contains("hidden") ||
-      !importModal.classList.contains("hidden")
+      !importModal.classList.contains("hidden") ||
+      !aiKeyModal.classList.contains("hidden")
     ) return;
 
     e.preventDefault();
