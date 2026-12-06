@@ -273,6 +273,7 @@ const ruleBox = document.getElementById("ruleBox");
 const modalRule = document.getElementById("modalRule");
 const modalPromptHint = document.getElementById("modalPromptHint");
 const prepNotesInput = document.getElementById("prepNotesInput");
+const generateNotesAiBtn = document.getElementById("generateNotesAiBtn");
 const removeWinnerBtn = document.getElementById("removeWinnerBtn");
 const spinAgainBtn = document.getElementById("spinAgainBtn");
 
@@ -1278,6 +1279,83 @@ async function handleGenerateAi() {
   }
 }
 
+async function callGeminiNotesDirect(apiKey, topic, framework, keyword) {
+  const keywordHint = keyword ? `\n- Sisipkan kata kunci wajib: "${keyword}".` : "";
+  const prompt = `Berikan 3 poin singkat (outline cepat, masing-masing maksimal 12 kata) dalam bahasa Indonesia untuk menjawab topik public speaking ini:
+Topik: "${topic}"
+Pola bicara: ${framework}${keywordHint}
+
+Aturan:
+- Tulis langsung 3 baris poin dengan awalan "• ", tanpa paragraf pembuka atau penutup.`;
+
+  const response = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey
+      },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.8 }
+      })
+    }
+  );
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data?.error?.message || "Gagal memanggil Gemini API.");
+  }
+  return data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+}
+
+async function handleGenerateNotesAi() {
+  const topic = modalTopicTitle.textContent.trim();
+  if (!topic) return;
+
+  const framework = modalFrameworkBadge.textContent.replace(/^Pola:\s*/i, "").trim();
+  const keyword = keywordBox.classList.contains("hidden") ? "" : modalKeyword.textContent.trim();
+  const savedKey = localStorage.getItem(STORAGE_KEYS.GEMINI_KEY) || "";
+
+  generateNotesAiBtn.disabled = true;
+  const prevLabel = generateNotesAiBtn.textContent;
+  generateNotesAiBtn.textContent = "⏳ Membuat...";
+
+  try {
+    let notes = "";
+    if (savedKey) {
+      notes = await callGeminiNotesDirect(savedKey, topic, framework, keyword);
+    } else {
+      const res = await fetch("/api/generate-topics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "notes", topic, framework, keyword })
+      });
+
+      if (res.status === 503 || res.status === 404) {
+        aiKeyError.textContent = "";
+        geminiApiKeyInput.value = "";
+        aiKeyModal.classList.remove("hidden");
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "Gagal membuat poin AI.");
+      notes = data.notes || "";
+    }
+
+    if (notes) {
+      prepNotesInput.value = notes;
+    }
+  } catch (err) {
+    prepNotesInput.placeholder = err.message || "Gagal membuat poin AI.";
+  } finally {
+    generateNotesAiBtn.disabled = false;
+    generateNotesAiBtn.textContent = prevLabel;
+  }
+}
+
 function handleGenerateFresh() {
   if (isSpinning) return;
   const cat = categorySelect.value;
@@ -1298,6 +1376,7 @@ function openImportModal() {
 }
 
 generateAiBtn.addEventListener("click", handleGenerateAi);
+generateNotesAiBtn.addEventListener("click", handleGenerateNotesAi);
 generateFreshBtn.addEventListener("click", handleGenerateFresh);
 
 closeAiKeyBtn.addEventListener("click", () => aiKeyModal.classList.add("hidden"));

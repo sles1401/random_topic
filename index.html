@@ -251,8 +251,11 @@
       </div>
 
       <div class="notes-box">
-        <label for="prepNotesInput">📝 Catatan Poin Singkat (opsional, saat Prep Time):</label>
-        <textarea id="prepNotesInput" rows="2" placeholder="Tulis 2-3 kata kunci agar alur bicaramu terarah..."></textarea>
+        <div class="notes-header">
+          <label for="prepNotesInput">📝 Catatan Poin Singkat (opsional, saat Prep Time):</label>
+          <button id="generateNotesAiBtn" type="button" class="btn btn-sm btn-ghost" title="Buat kerangka 3 poin singkat dengan AI">🤖 Bantu Poin AI</button>
+        </div>
+        <textarea id="prepNotesInput" rows="3" placeholder="Tulis 2-3 kata kunci agar alur bicaramu terarah..."></textarea>
       </div>
 
       <!-- Self-Check Evaluasi -->

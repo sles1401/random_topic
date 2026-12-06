@@ -916,11 +916,19 @@ textarea:focus {
   margin-bottom: 12px;
 }
 
+.notes-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
 .notes-box label {
   display: block;
   font-size: 0.8rem;
   color: var(--text-muted);
-  margin-bottom: 6px;
+  margin-bottom: 0;
 }
 
 /* Self-check evaluasi */

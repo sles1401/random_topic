@@ -11,7 +11,49 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { category = "all", count = 8, exclude = [] } = req.body || {};
+    const body = req.body || {};
+
+    if (body.mode === "notes") {
+      const { topic = "", framework = "PREP", keyword = "" } = body;
+      if (!topic) {
+        return res.status(400).json({ error: "Topik tidak boleh kosong." });
+      }
+
+      const keywordHint = keyword ? `\n- Sisipkan kata kunci wajib: "${keyword}".` : "";
+      const notesPrompt = `Berikan 3 poin singkat (outline cepat, masing-masing maksimal 12 kata) dalam bahasa Indonesia untuk menjawab topik public speaking ini:
+Topik: "${topic}"
+Pola bicara: ${framework}${keywordHint}
+
+Aturan:
+- Tulis langsung 3 baris poin dengan awalan "• ", tanpa paragraf pembuka atau penutup.`;
+
+      const response = await fetch(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey
+          },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: notesPrompt }] }],
+            generationConfig: { temperature: 0.8 }
+          })
+        }
+      );
+
+      const data = await response.json();
+      if (!response.ok) {
+        return res.status(response.status).json({
+          error: data?.error?.message || "Gagal memanggil Gemini API."
+        });
+      }
+
+      const notes = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+      return res.status(200).json({ notes });
+    }
+
+    const { category = "all", count = 8, exclude = [] } = body;
     const safeCount = Math.min(Math.max(parseInt(count, 10) || 8, 1), 15);
     const catLabel = category === "all"
       ? "campuran berbagai kategori menarik (Opini, Pengalaman Pribadi, Imajinasi, Teknologi, Dilema, Karier, Romance)"
