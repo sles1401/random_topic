@@ -252,10 +252,13 @@
 
       <div class="notes-box">
         <div class="notes-header">
-          <label for="prepNotesInput">📝 Catatan Poin Singkat (opsional, saat Prep Time):</label>
-          <button id="generateNotesAiBtn" type="button" class="btn btn-sm btn-ghost" title="Buat kerangka 3 poin singkat dengan AI">🤖 Bantu Poin AI</button>
+          <label for="prepNotesInput">📝 Catatan Poin / Contoh Bicara:</label>
+          <div class="notes-ai-actions">
+            <button id="generateNotesAiBtn" type="button" class="btn btn-sm btn-ghost" title="Buat kerangka 3 poin singkat dengan AI">🤖 Bantu Poin AI</button>
+            <button id="generateScriptAiBtn" type="button" class="btn btn-sm btn-ghost" title="Buat contoh kalimat lengkap siap ucap untuk latihan">🗣️ Contoh Kalimat AI</button>
+          </div>
         </div>
-        <textarea id="prepNotesInput" rows="3" placeholder="Tulis 2-3 kata kunci agar alur bicaramu terarah..."></textarea>
+        <textarea id="prepNotesInput" rows="4" placeholder="Tulis 2-3 kata kunci, atau klik tombol AI di atas untuk poin / contoh kalimat siap ucap..."></textarea>
       </div>
 
       <!-- Evaluasi Setelah Bicara (Manual / AI) -->

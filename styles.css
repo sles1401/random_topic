@@ -920,8 +920,15 @@ textarea:focus {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 6px;
+}
+
+.notes-ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .notes-box label {

@@ -275,6 +275,7 @@ const modalRule = document.getElementById("modalRule");
 const modalPromptHint = document.getElementById("modalPromptHint");
 const prepNotesInput = document.getElementById("prepNotesInput");
 const generateNotesAiBtn = document.getElementById("generateNotesAiBtn");
+const generateScriptAiBtn = document.getElementById("generateScriptAiBtn");
 const removeWinnerBtn = document.getElementById("removeWinnerBtn");
 const spinAgainBtn = document.getElementById("spinAgainBtn");
 
@@ -1378,6 +1379,87 @@ async function handleGenerateNotesAi() {
   }
 }
 
+async function callGeminiScriptDirect(apiKey, topic, framework, keyword, rule) {
+  const keywordHint = keyword ? `\n- Wajib menyelipkan kata "${keyword}" secara natural.` : "";
+  const ruleHint = rule ? `\n- Ikuti gaya/aturan ini: ${rule}` : "";
+
+  const prompt = `Buatkan 1 contoh naskah bicara singkat (sekitar 90-120 kata, durasi baca ~45-60 detik) dalam bahasa Indonesia yang natural, santai tapi meyakinkan, untuk pemula yang sedang latihan public speaking.
+Topik: "${topic}"
+Pola bicara: ${framework}${keywordHint}${ruleHint}
+
+Aturan:
+- Tulis sebagai teks lisan yang enak langsung diucapkan (bukan bullet points), mulai dari kalimat pembuka yang menarik, isi utama, contoh singkat, dan kalimat penutup yang kuat.
+- Jangan pakai judul atau catatan tambahan, langsung teks yang diucapkan saja.`;
+
+  const response = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey
+      },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.85 }
+      })
+    }
+  );
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data?.error?.message || "Gagal memanggil Gemini API.");
+  }
+  return data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+}
+
+async function handleGenerateScriptAi() {
+  const topic = modalTopicTitle.textContent.trim();
+  if (!topic) return;
+
+  const framework = modalFrameworkBadge.textContent.replace(/^Pola:\s*/i, "").trim();
+  const keyword = keywordBox.classList.contains("hidden") ? "" : modalKeyword.textContent.trim();
+  const rule = ruleBox.classList.contains("hidden") ? "" : modalRule.textContent.trim();
+  const savedKey = getValidLocalApiKey();
+
+  generateScriptAiBtn.disabled = true;
+  const prevLabel = generateScriptAiBtn.textContent;
+  generateScriptAiBtn.textContent = "⏳ Menulis...";
+
+  try {
+    let script = "";
+    const res = await fetch("/api/generate-topics", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "script", topic, framework, keyword, rule })
+    });
+
+    if (res.status === 503 || res.status === 404) {
+      if (savedKey) {
+        script = await callGeminiScriptDirect(savedKey, topic, framework, keyword, rule);
+      } else {
+        aiKeyError.textContent = "";
+        geminiApiKeyInput.value = "";
+        aiKeyModal.classList.remove("hidden");
+        return;
+      }
+    } else {
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "Gagal membuat contoh kalimat AI.");
+      script = data.script || "";
+    }
+
+    if (script) {
+      prepNotesInput.value = script;
+    }
+  } catch (err) {
+    prepNotesInput.placeholder = err.message || "Gagal membuat contoh kalimat AI.";
+  } finally {
+    generateScriptAiBtn.disabled = false;
+    generateScriptAiBtn.textContent = prevLabel;
+  }
+}
+
 function switchEvalTab(mode) {
   const isAi = mode === "ai";
   evalTabManual.classList.toggle("active", !isAi);
@@ -1492,6 +1574,7 @@ function openImportModal() {
 
 generateAiBtn.addEventListener("click", handleGenerateAi);
 generateNotesAiBtn.addEventListener("click", handleGenerateNotesAi);
+generateScriptAiBtn.addEventListener("click", handleGenerateScriptAi);
 evalTabManual.addEventListener("click", () => switchEvalTab("manual"));
 evalTabAi.addEventListener("click", () => switchEvalTab("ai"));
 runAiEvalBtn.addEventListener("click", handleRunAiEval);

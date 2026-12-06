@@ -53,6 +53,49 @@ Aturan:
       return res.status(200).json({ notes });
     }
 
+    if (body.mode === "script") {
+      const { topic = "", framework = "PREP", keyword = "", rule = "" } = body;
+      if (!topic) {
+        return res.status(400).json({ error: "Topik tidak boleh kosong." });
+      }
+
+      const keywordHint = keyword ? `\n- Wajib menyelipkan kata "${keyword}" secara natural.` : "";
+      const ruleHint = rule ? `\n- Ikuti gaya/aturan ini: ${rule}` : "";
+
+      const scriptPrompt = `Buatkan 1 contoh naskah bicara singkat (sekitar 90-120 kata, durasi baca ~45-60 detik) dalam bahasa Indonesia yang natural, santai tapi meyakinkan, untuk pemula yang sedang latihan public speaking.
+Topik: "${topic}"
+Pola bicara: ${framework}${keywordHint}${ruleHint}
+
+Aturan:
+- Tulis sebagai teks lisan yang enak langsung diucapkan (bukan bullet points), mulai dari kalimat pembuka yang menarik, isi utama, contoh singkat, dan kalimat penutup yang kuat.
+- Jangan pakai judul atau catatan tambahan, langsung teks yang diucapkan saja.`;
+
+      const response = await fetch(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey
+          },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: scriptPrompt }] }],
+            generationConfig: { temperature: 0.85 }
+          })
+        }
+      );
+
+      const data = await response.json();
+      if (!response.ok) {
+        return res.status(response.status).json({
+          error: data?.error?.message || "Gagal memanggil Gemini API."
+        });
+      }
+
+      const script = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+      return res.status(200).json({ script });
+    }
+
     if (body.mode === "evaluate") {
       const {
         topic = "",
